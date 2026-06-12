@@ -1,0 +1,220 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Car Brand Detector</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd"></script>
+
+<style>
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+    font-family:Arial,sans-serif;
+}
+
+body{
+    background:#0f172a;
+    color:white;
+    min-height:100vh;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    padding:20px;
+}
+
+.container{
+    width:100%;
+    max-width:450px;
+    background:#1e293b;
+    border-radius:20px;
+    padding:20px;
+    box-shadow:0 0 25px #00ffff44;
+}
+
+h1{
+    text-align:center;
+    margin-bottom:15px;
+    color:#00ffff;
+}
+
+video,
+canvas,
+img{
+    width:100%;
+    border-radius:15px;
+    margin-top:10px;
+}
+
+.btn{
+    width:100%;
+    padding:14px;
+    margin-top:10px;
+    border:none;
+    border-radius:12px;
+    background:#00ffff;
+    color:black;
+    font-size:16px;
+    font-weight:bold;
+    cursor:pointer;
+}
+
+.btn:hover{
+    background:#00cccc;
+}
+
+.result{
+    margin-top:15px;
+    padding:15px;
+    border-radius:12px;
+    background:#0f172a;
+    text-align:center;
+}
+
+.detected{
+    font-size:22px;
+    color:#00ffff;
+    font-weight:bold;
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<h1>🚗 AI Car Detector</h1>
+
+<video id="video" autoplay playsinline></video>
+
+<button class="btn" onclick="startCamera()">
+📷 Open Camera
+</button>
+
+<button class="btn" onclick="capturePhoto()">
+📸 Capture & Detect
+</button>
+
+<input
+type="file"
+id="upload"
+accept="image/*"
+style="display:none"
+onchange="detectUploadedImage(event)"
+>
+
+<button class="btn" onclick="document.getElementById('upload').click()">
+🖼 Upload Photo
+</button>
+
+<canvas id="canvas" style="display:none;"></canvas>
+
+<div class="result">
+<div>Detected Vehicle:</div>
+<div class="detected" id="result">
+Waiting...
+</div>
+</div>
+
+</div>
+
+<script>
+
+let model;
+
+async function loadModel(){
+    document.getElementById("result").innerHTML="Loading AI...";
+    model = await cocoSsd.load();
+    document.getElementById("result").innerHTML="Ready";
+}
+
+loadModel();
+
+async function startCamera(){
+
+    const stream = await navigator.mediaDevices.getUserMedia({
+        video:{
+            facingMode:"environment"
+        }
+    });
+
+    document.getElementById("video").srcObject = stream;
+}
+
+async function capturePhoto(){
+
+    if(!model){
+        alert("Model loading...");
+        return;
+    }
+
+    const video = document.getElementById("video");
+    const canvas = document.getElementById("canvas");
+
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(video,0,0);
+
+    const predictions = await model.detect(canvas);
+
+    showResult(predictions);
+}
+
+async function detectUploadedImage(event){
+
+    if(!model){
+        alert("Model loading...");
+        return;
+    }
+
+    const file = event.target.files[0];
+
+    if(!file) return;
+
+    const img = new Image();
+
+    img.src = URL.createObjectURL(file);
+
+    img.onload = async ()=>{
+
+        const canvas = document.getElementById("canvas");
+        const ctx = canvas.getContext("2d");
+
+        canvas.width = img.width;
+        canvas.height = img.height;
+
+        ctx.drawImage(img,0,0);
+
+        const predictions = await model.detect(canvas);
+
+        showResult(predictions);
+    };
+}
+
+function showResult(predictions){
+
+    let vehicle = "No Vehicle Found";
+
+    predictions.forEach(item=>{
+
+        if(
+            item.class==="car" ||
+            item.class==="truck" ||
+            item.class==="bus" ||
+            item.class==="motorcycle"
+        ){
+            vehicle = item.class.toUpperCase();
+        }
+    });
+
+    document.getElementById("result").innerHTML = vehicle;
+}
+
+</script>
+
+</body>
+</html>
